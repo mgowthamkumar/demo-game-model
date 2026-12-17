@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Simple Dodge</string>
+    <string name="score">Score: %d</string>
+    <string name="game_over">GAME OVER</string>
+    <string name="tap_to_restart">Tap to restart</string>
+    <string name="high_score">Best: %d</string>
+</resources>
