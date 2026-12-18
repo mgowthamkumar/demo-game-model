@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#050505</color>
+    <color name="player">#00ffff</color>
+    <color name="playerGlow">#00ffff</color>
+    <color name="enemy">#ff0055</color>
+    <color name="enemyGlow">#ff0055</color>
+    <color name="bullet">#00ff88</color>
+    <color name="bulletEnemy">#ffaa00</color>
+    <color name="powerup">#ff00ff</color>
+    <color name="text">#ffffff</color>
+    <color name="panel">#1a1a1a</color>
+    <color name="accent">#00ffff</color>
+</resources>
