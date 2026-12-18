@@ -31,18 +31,24 @@ class MainActivity : AppCompatActivity() {
                 binding.overlayTitle.text = getString(R.string.game_over)
                 binding.overlaySubtitle.text = getString(R.string.wave, binding.gameView.currentWave)
                 binding.overlayScore.text = getString(R.string.score, finalScore)
+                binding.overlayAction.text = getString(R.string.tap_to_restart)
                 binding.overlayPanel.visibility = android.view.View.VISIBLE
             },
             onLevelComplete = {
                 binding.overlayTitle.text = getString(R.string.level_complete)
                 binding.overlaySubtitle.text = getString(R.string.wave, binding.gameView.currentWave)
                 binding.overlayScore.text = getString(R.string.score, binding.gameView.currentScore)
+                binding.overlayAction.text = getString(R.string.tap_to_continue)
                 binding.overlayPanel.visibility = android.view.View.VISIBLE
             }
         )
 
         binding.overlayPanel.setOnClickListener {
-            binding.gameView.restart()
+            if (binding.gameView.isLevelComplete) {
+                binding.gameView.continueToNextLevel()
+            } else {
+                binding.gameView.restart()
+            }
             binding.overlayPanel.visibility = android.view.View.GONE
         }
     }

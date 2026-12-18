@@ -33,7 +33,8 @@ data class Entity(
     val color: Int = Color.WHITE,
     val glow: Int = Color.WHITE,
     var active: Boolean = true,
-    var rotation: Float = 0f
+    var rotation: Float = 0f,
+    val kind: Int = 0
 )
 
 data class Particle(
@@ -85,6 +86,7 @@ class GameView @JvmOverloads constructor(
     // Game state
     private var score = 0
     private var bestScore = 0
+    private val preferences = context.getSharedPreferences("neon_defender", Context.MODE_PRIVATE)
     private var level = 1
     private var wave = 1
     private var enemiesToSpawn = 0
@@ -140,6 +142,7 @@ class GameView @JvmOverloads constructor(
     }
 
     init {
+        bestScore = preferences.getInt("best_score", 0)
         textPaint.textSize = resources.displayMetrics.scaledDensity * 32f
         smallPaint.textSize = resources.displayMetrics.scaledDensity * 18f
     }
@@ -214,10 +217,6 @@ class GameView @JvmOverloads constructor(
         if (isGameOver || levelComplete) {
             if (levelComplete) {
                 levelCompleteTimer += dt
-                if (levelCompleteTimer > 2.5f) {
-                    levelComplete = false
-                    startNextLevel()
-                }
             }
             return
         }
@@ -248,8 +247,8 @@ class GameView @JvmOverloads constructor(
         playerSpread = max(0f, playerSpread - dt)
 
         // Update bullets
-        updateBullets(bullets, dt, -1)
-        updateBullets(enemyBullets, dt, 1)
+        updateBullets(bullets, dt, true)
+        updateBullets(enemyBullets, dt, false)
 
         // Update enemies
         var i = 0
@@ -356,8 +355,9 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun spawnEnemy() {
+        val boss = level % 5 == 0 && enemiesToSpawn == 3 + level * 2
         val type = Random.nextInt(4)
-        val size = when (type) {
+        val size = if (boss) 92f else when (type) {
             0 -> 32f   // basic
             1 -> 48f   // tank
             2 -> 24f   // fast
@@ -365,25 +365,25 @@ class GameView @JvmOverloads constructor(
         }
         val x = Random.nextFloat() * (screenW - size * 2) + size
         val y = -size / 2f
-        val speed = when (type) {
+        val speed = if (boss) baseEnemySpeed * 0.35f else when (type) {
             0 -> baseEnemySpeed
             1 -> baseEnemySpeed * 0.5f
             2 -> baseEnemySpeed * 1.8f
             else -> baseEnemySpeed * 0.8f
         }
-        val hp = when (type) {
+        val hp = if (boss) 20 + level * 2 else when (type) {
             0 -> 1
             1 -> 3
             2 -> 1
             else -> 2
         }
-        val color = when (type) {
+        val color = if (boss) Color.parseColor("#ff00aa") else when (type) {
             0 -> Color.parseColor("#ff0055")
             1 -> Color.parseColor("#ff4444")
             2 -> Color.parseColor("#ff8800")
             else -> Color.parseColor("#aa00ff")
         }
-        val glow = when (type) {
+        val glow = if (boss) Color.parseColor("#ff00aa") else when (type) {
             0 -> Color.parseColor("#ff0055")
             1 -> Color.parseColor("#ff4444")
             2 -> Color.parseColor("#ff8800")
@@ -394,7 +394,8 @@ class GameView @JvmOverloads constructor(
             size, size,
             life = hp.toFloat(),
             color = color,
-            glow = glow
+            glow = glow,
+            kind = if (boss) 5 else type
         ))
     }
 
@@ -440,31 +441,31 @@ class GameView @JvmOverloads constructor(
         isPlaying = false
         isGameOver = true
         handler.removeCallbacks(this)
-        if (score > bestScore) bestScore = score
+        if (score > bestScore) {
+            bestScore = score
+            preferences.edit().putInt("best_score", bestScore).apply()
+        }
         onGameOver?.invoke(score)
     }
 
     private fun startNextLevel() {
-        level++
-        wave++
         levelComplete = true
         levelCompleteTimer = 0f
         playerInvincible = 1.5f
-        resetLevel()
         bullets.clear()
         enemyBullets.clear()
         onLevelComplete?.invoke()
     }
 
-    private fun updateBullets(list: MutableList<Entity>, dt: Float, dir: Int) {
+    private fun updateBullets(list: MutableList<Entity>, dt: Float, fromPlayer: Boolean) {
         var i = 0
         while (i < list.size) {
             val b = list[i]
             b.x += b.vx * dt
-            b.y += b.vy * dir * dt
+            b.y += b.vy * dt
 
             // Player bullet hits enemy
-            if (dir == -1) {
+            if (fromPlayer) {
                 var ei = 0
                 while (ei < enemies.size) {
                     val e = enemies[ei]
@@ -473,6 +474,7 @@ class GameView @JvmOverloads constructor(
                         addParticles(b.x, b.y, b.color, 6, 3f)
                         if (e.life <= 0) {
                             score += when {
+                                e.kind == 5 -> 1000 + level * 100
                                 e.w >= 44f -> 150
                                 e.w <= 26f -> 75
                                 else -> 100
@@ -495,7 +497,7 @@ class GameView @JvmOverloads constructor(
             }
 
             // Enemy bullet hits player
-            if (dir == 1 && circlesOverlap(b.x, b.y, b.w / 2, playerX, playerY, playerSize / 2)) {
+            if (!fromPlayer && circlesOverlap(b.x, b.y, b.w / 2, playerX, playerY, playerSize / 2)) {
                 hitPlayer(b.color)
                 list.removeAt(i)
                 i--
@@ -549,8 +551,7 @@ class GameView @JvmOverloads constructor(
                 touchStartTime = System.currentTimeMillis()
                 if (isGameOver) restart()
                 if (levelComplete) {
-                    levelComplete = false
-                    startNextLevel()
+                    continueToNextLevel()
                 }
                 return true
             }
@@ -565,8 +566,7 @@ class GameView @JvmOverloads constructor(
                 touchDown = false
                 if (isGameOver) restart()
                 if (levelComplete) {
-                    levelComplete = false
-                    startNextLevel()
+                    continueToNextLevel()
                 }
                 return true
             }
@@ -589,6 +589,7 @@ class GameView @JvmOverloads constructor(
 
         val shakeX = if (shakeIntensity > 0) (Random.nextFloat() - 0.5f) * shakeIntensity * 20f else 0f
         val shakeY = if (shakeIntensity > 0) (Random.nextFloat() - 0.5f) * shakeIntensity * 20f else 0f
+        canvas.save()
         canvas.translate(shakeX, shakeY)
 
         // Grid background
@@ -615,7 +616,6 @@ class GameView @JvmOverloads constructor(
         // Bullets
         for (b in bullets) {
             paint.color = b.color
-            paint.shadowLayer = null
             canvas.drawCircle(b.x, b.y, b.w / 2, paint)
             glowPaint.color = b.glow
             canvas.drawCircle(b.x, b.y, b.w / 2 + 4f, glowPaint)
@@ -728,4 +728,25 @@ class GameView @JvmOverloads constructor(
 
     val currentWave: Int
         get() = wave
+
+    val isLevelComplete: Boolean
+        get() = levelComplete
+
+    fun continueToNextLevel() {
+        if (!levelComplete) return
+        levelComplete = false
+        level++
+        wave++
+        resetLevel()
+        playerInvincible = 1.5f
+        bullets.clear()
+        enemyBullets.clear()
+        levelCompleteTimer = 0f
+        updateHUD()
+        if (!isPlaying) {
+            isPlaying = true
+            lastFrameTime = System.nanoTime()
+            handler.post(this)
+        }
+    }
 }
