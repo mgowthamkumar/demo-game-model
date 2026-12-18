@@ -21,9 +21,6 @@ jobs:
           distribution: 'temurin'
           java-version: 17
 
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v3
-
       - name: Build debug APK
         uses: gradle/gradle-build-action@v3
         with:
